@@ -23,7 +23,10 @@ from pydantic import BaseModel, field_validator
 #: lacks one must refuse the package rather than silently drop the input (an
 #: older runner ignores unknown keys and would report a culvert-free run as a
 #: success).
-SUPPORTED_CAPABILITIES = frozenset({"culvert", "flow_algorithm"})  # TASK-4351: + flow_algorithm
+#: TASK-4351: + flow_algorithm. TASK-4364: + elevation_sampling (TASK-4357 implements the scenario's
+#: ``elevation_sampling``; hydrata asks for it only for a centroid package, so an older runner refuses one
+#: instead of seating it by footprint).
+SUPPORTED_CAPABILITIES = frozenset({"culvert", "flow_algorithm", "elevation_sampling"})
 
 
 class UnsupportedCapabilityError(ValueError):

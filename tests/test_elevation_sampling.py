@@ -494,3 +494,17 @@ def test_an_unknown_elevation_sampling_stops_the_run_before_the_mesh(small_test_
     assert result.returncode != 0
     assert "'footprint'" in output and "'centroid'" in output
     assert not list(small_test_copy.glob("outputs_*/*.msh"))
+
+
+def test_a_centroid_package_requires_elevation_sampling_and_this_runner_has_it():
+    """TASK-4364: hydrata asks for 'elevation_sampling' in scenario.json ``requires`` for a centroid package; this runner
+    implements it (TASK-4357), so the guard lets it through. An older runner refuses it with the capability named."""
+    from run_anuga import config
+
+    assert "elevation_sampling" in config.SUPPORTED_CAPABILITIES
+    assert config.check_required_capabilities({"requires": ["elevation_sampling"]}) == ["elevation_sampling"]
+    older = config.SUPPORTED_CAPABILITIES - {"elevation_sampling"}
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(config, "SUPPORTED_CAPABILITIES", older)
+        with pytest.raises(config.UnsupportedCapabilityError, match="'elevation_sampling'"):
+            config.check_required_capabilities({"requires": ["elevation_sampling"]})
