@@ -668,27 +668,19 @@ def compute_yieldstep(duration):
 
 
 def make_frictions(input_data):
-    # Raster precedence (TASK-830 / TASK-1259 / TASK-3928): a friction raster
-    # sets the base Manning's value at full raster resolution. Per-building
-    # Manning's-n patches (method='Mannings') must STILL win over the raster.
+    # Raster precedence (TASK-830 / TASK-1259 / TASK-3928 / TASK-4827): a
+    # friction raster sets the base Manning's value at full raster resolution.
+    # Per-building Manning's-n patches (method='Mannings') and drawn friction
+    # polygons are more specific, so they must STILL win over the raster.
     # ANUGA's composite_quantity_setting_function is FIRST-match ("the first
     # elements of the list are given priority"; later entries only set points
-    # still unset), so the building patches go BEFORE the raster Extent. Extent
-    # is legal last (only 'All' must be last) and resolves to the raster's own
-    # footprint. No 'All' fallback with a raster.
+    # still unset), so the order is: building patches, drawn friction polygons,
+    # then the raster Extent. Extent is legal last (only 'All' must be last) and
+    # resolves to the raster's own footprint. No 'All' fallback with a raster.
     #
-    # Without a raster: polygon-only path unchanged (building + friction polys
-    # + 'All' fallback).
+    # Without a raster: building + friction polys + 'All' fallback.
     # See docs/reports/2026-05-13-q-1-task-830-friction-raster-attachment.html.
     frictions = list()
-    if input_data.get('friction_raster_filename'):
-        if input_data.get('building'):
-            for building in input_data['building']['features']:
-                if building.get('properties').get('method') == 'Mannings':
-                    building_polygon = _extract_polygon_outer_ring(building.get('geometry'))
-                    frictions.append((building_polygon, defaults.BUILDING_MANNINGS_N,))
-        frictions.append(['Extent', input_data['friction_raster_filename']])
-        return frictions
     if input_data.get('building'):
         for building in input_data['building']['features']:
             if building.get('properties').get('method') == 'Mannings':
@@ -699,7 +691,10 @@ def make_frictions(input_data):
             friction_polygon = _extract_polygon_outer_ring(friction.get('geometry'))
             friction_value = friction.get('properties').get('mannings')
             frictions.append((friction_polygon, friction_value,))
-    frictions.append(['All', defaults.DEFAULT_MANNINGS_N])
+    if input_data.get('friction_raster_filename'):
+        frictions.append(['Extent', input_data['friction_raster_filename']])
+    else:
+        frictions.append(['All', defaults.DEFAULT_MANNINGS_N])
     return frictions
 
 
