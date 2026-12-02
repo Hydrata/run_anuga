@@ -120,12 +120,12 @@ class TestMakeFrictions:
         result = make_frictions(input_data)
         assert result[0][0] == OUTER_RING
 
-    def test_friction_raster_short_circuits_polygon_path(self):
-        # Raster precedence (TASK-830) is unchanged by the helper introduction.
+    def test_friction_raster_keeps_drawn_polygons_before_extent(self):
+        # TASK-4827: drawn polygons are kept and win over the raster (first-match).
         input_data = {'friction_raster_filename': '/tmp/x.tif', 'friction': {'features': [
             {'geometry': _polygon(), 'properties': {'mannings': 0.03}},
         ]}}
-        assert make_frictions(input_data) == [['Extent', '/tmp/x.tif']]
+        assert make_frictions(input_data) == [(OUTER_RING, 0.03), ['Extent', '/tmp/x.tif']]
 
 
 class TestMakeInteriorRegions:
