@@ -206,3 +206,21 @@ def test_naive_z_and_utc_offset_stamps_are_utc(mocks):
         results.append([flow(t) for t in range(61)])
     assert results[0] == results[1] == results[2]
     assert results[0][0] == 1.0 and results[0][20] == 2.0 and results[0][60] == 3.0
+
+
+# --- (e) rows whose offsets differ (TASK-4831, epic 4814 W1.3) --------------
+
+def test_rows_with_different_offsets_keep_their_instants(mocks):
+    """A column holding both +11:00 and +10:00 (a series that crosses a daylight-saving change, sent as offsets) must not
+    fall to object dtype: pandas cannot compare a mixed-offset column to the UTC index without utc=True. Each row lands on
+    its UTC second: START is 2024-01-01T00:00Z, so 11:30+11:00 is 00:30Z and 11:30+10:00 is 01:30Z."""
+    rows = [{'timestamp': '2024-01-01T11:00:00+11:00', 'value': 1.0},     # 00:00Z
+            {'timestamp': '2024-01-01T11:30:00+11:00', 'value': 2.0},     # 00:30Z
+            {'timestamp': '2024-01-01T11:30:00+10:00', 'value': 3.0},     # 01:30Z
+            {'timestamp': '2024-01-01T12:30:00+10:00', 'value': 0.0}]     # 02:30Z
+    flow = _apply(mocks, inflow=[_inflow_feature('inflow.offsets', rows)], duration=3 * 3600)['inflow.offsets']
+    assert flow(10) == 1.0
+    assert flow(30 * 60 + 1) == 2.0
+    assert flow(60 * 60 + 1) == 2.0
+    assert flow(90 * 60 + 1) == 3.0
+    assert flow(150 * 60 + 1) == 0.0
