@@ -1632,7 +1632,10 @@ def apply_inflows_to_domain(
         # TASK-2947 (b2): format='ISO8601' parses each stamp on its own, so a
         # list mixing 'T00:00:00' and 'T00:05:00.5' no longer raises
         # "unconverted data remains" (pandas infers one format from row 1).
-        new_dataframe['timestamp'] = pd.to_datetime(new_dataframe['timestamp'], format='ISO8601')
+        # TASK-4831 (epic 4814 W1.3): utc=True converts every stamp to its UTC instant, so a column holding +11:00 and +10:00
+        # rows (a series across a daylight-saving change) keeps every instant instead of raising "Mixed timezones" or being
+        # read as object dtype; a naive stamp is read as UTC, as before.
+        new_dataframe['timestamp'] = pd.to_datetime(new_dataframe['timestamp'], format='ISO8601', utc=True)
         new_dataframe[name] = pd.to_numeric(new_dataframe['value'])
         # Naive stamps are UTC (TASK-3802; see the docstring). Pinned by
         # test_naive_z_and_utc_offset_stamps_are_utc.
