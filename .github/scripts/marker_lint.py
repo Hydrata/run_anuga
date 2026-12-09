@@ -43,6 +43,7 @@ import datetime
 import os
 import re
 import sys
+import warnings
 
 # ---- class constants --------------------------------------------------------
 XFAIL_MARKS = {"xfail", "xfail_bug", "xfail_env", "xfail_mock"}
@@ -163,13 +164,98 @@ def _classify_py_mark(name):
     return None
 
 
-def scan_python(path, findings, parse_errors):
+def _literal_marks(expr):
+    """[(cls, name, call)] for a literal ``pytest.mark.<known>[(...)]`` or a list/tuple of them."""
+    vals = expr.elts if isinstance(expr, (ast.List, ast.Tuple)) else [expr]
+    out = []
+    for v in vals:
+        name, is_mark = _attr_tail(v)
+        if name and is_mark and name in ALL_PY_MARKS:
+            out.append((_classify_py_mark(name), name, v))
+    return out
+
+
+def _parse(path):
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        return ast.parse(fh.read(), filename=path)
+
+
+def collect_aliases(tree):
+    """Names bound to a skip/xfail marker: ``gate = pytest.mark.skipif(...)``, a list of markers,
+    the uncalled ``known = pytest.mark.xfail``, or another alias (``again = gate``). TASK-4892's
+    38a30599 hid eight CI-always-skipping tests behind such a name; every USE of an alias is a
+    marker, so the census counts uses, never the binding itself."""
+    bindings = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            targets, value = node.targets, node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets, value = [node.target], node.value
+        else:
+            continue
+        names = [t.id for t in targets if isinstance(t, ast.Name) and t.id != "pytestmark"]
+        if names:
+            bindings.append((names, value))
+    # Resolve in source order; a name bound more than once takes its LAST marker binding
+    # (run_anuga's conftest binds ``skip`` twice). Bounded passes, so a chain of aliases
+    # resolves in any order and a rebinding can never oscillate.
+    bindings.sort(key=lambda b: (getattr(b[1], "lineno", 0), getattr(b[1], "col_offset", 0)))
+    aliases = {}
+    for _ in range(len(bindings) + 1):
+        new = {}
+        for names, value in bindings:
+            marks = _literal_marks(value)
+            vals = value.elts if isinstance(value, (ast.List, ast.Tuple)) else [value]
+            for v in vals:
+                if isinstance(v, ast.Name) and v.id in aliases:
+                    marks = marks + aliases[v.id]
+            if marks:
+                for n in names:
+                    new[n] = marks
+        if new == aliases:
+            break
+        aliases = new
+    return aliases
+
+
+def scan_python(path, findings, parse_errors, global_aliases=None):
     try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            tree = ast.parse(fh.read(), filename=path)
+        tree = _parse(path)
     except SyntaxError as exc:
         parse_errors.append(f"{path}:{exc.lineno}: {exc.msg}")
         return
+    global_aliases = global_aliases or {}
+    local_aliases = collect_aliases(tree)
+    imported = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for a in node.names:
+                imported[a.asname or a.name] = a.name
+    is_conftest = os.path.basename(path) == "conftest.py"
+
+    def resolve_alias(expr):
+        target = expr.func if isinstance(expr, ast.Call) else expr
+        if isinstance(target, ast.Name):
+            if target.id in local_aliases:
+                return local_aliases[target.id]
+            if target.id in imported:
+                return global_aliases.get(imported[target.id], [])
+        elif isinstance(target, ast.Attribute):  # module.alias
+            name, is_mark = _attr_tail(target)
+            if not is_mark:
+                return global_aliases.get(name, [])
+        return []
+
+    def add_alias_use(expr, lineno):
+        app_kw = _kwargs_of(expr) if isinstance(expr, ast.Call) else {}
+        for cls, name, def_call in resolve_alias(expr):
+            f = _mk_finding(cls, name, path, lineno, def_call)
+            for k in ("reason", "sunset", "ticket"):
+                if app_kw.get(k):
+                    setattr(f, k, app_kw[k])
+            if not f.ticket and f.reason and TICKET_RE.search(f.reason):
+                f.ticket = TICKET_RE.search(f.reason).group(0)
+            findings.append(f)
 
     def handle_marker_expr(expr, lineno):
         name, is_mark = _attr_tail(expr)
@@ -188,27 +274,71 @@ def scan_python(path, findings, parse_errors):
         if isinstance(expr, ast.Call) and not is_mark and name in {"importorskip", "skip", "xfail"}:
             cls = {"importorskip": CLASS_COND, "skip": CLASS_COND, "xfail": CLASS_XFAIL}[name]
             findings.append(_mk_finding(cls, name, path, lineno, expr))
+            return
+        # an alias of a marker (needs_mirror = pytest.mark.skipif(...); @needs_mirror)
+        add_alias_use(expr, lineno)
+
+    def handle_runtime_marks(value, lineno):
+        before = len(findings)
+        handle_marks_value(value, lineno)
+        kept = []
+        for f in findings[before:]:
+            if f.cls == CLASS_XFAIL and is_conftest:
+                continue
+            if f.cls == CLASS_BARE:
+                f.cls = CLASS_COND
+            kept.append(f)
+        findings[before:] = kept
+
+    def handle_marks_value(value, lineno):
+        vals = value.elts if isinstance(value, (ast.List, ast.Tuple)) else [value]
+        for v in vals:
+            handle_marker_expr(v, getattr(v, "lineno", lineno))
 
     for node in ast.walk(tree):
         # decorators on defs/classes
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             for dec in node.decorator_list:
                 handle_marker_expr(dec, getattr(dec, "lineno", node.lineno))
-        # module/class-level `pytestmark = pytest.mark.skip(...)` (or a list of them)
+        # module/class-level `pytestmark = pytest.mark.skip(...)` (or a list of them, or an alias)
         if isinstance(node, ast.Assign):
             for tgt in node.targets:
                 if isinstance(tgt, ast.Name) and tgt.id == "pytestmark":
-                    vals = node.value.elts if isinstance(node.value, (ast.List, ast.Tuple)) else [node.value]
-                    for v in vals:
-                        handle_marker_expr(v, getattr(v, "lineno", node.lineno))
-        # imperative calls anywhere
+                    # a literal, a list, or an alias (pytestmark = gate) all resolve here
+                    handle_marks_value(node.value, node.lineno)
         if isinstance(node, ast.Call):
             name, is_mark = _attr_tail(node)
+            # imperative calls anywhere: only pytest.<name>(...), not unrelated .skip()
             if not is_mark and name in {"importorskip", "skip", "xfail"}:
-                # only pytest.<name>(...), not unrelated .skip()
                 base = node.func.value if isinstance(node.func, ast.Attribute) else None
                 if isinstance(base, ast.Name) and base.id == "pytest":
                     handle_marker_expr(node, node.lineno)
+            # pytest.param(..., marks=<marker | alias | list>)
+            elif name == "param" and not is_mark:
+                for kw in node.keywords:
+                    if kw.arg == "marks":
+                        handle_marks_value(kw.value, node.lineno)
+            # request.applymarker(...) / item.add_marker(...). A marker applied at run time sits
+            # behind a runtime condition, so a skip counts as conditional-skip (the same rule as an
+            # imperative pytest.skip()). In conftest.py an applied XFAIL is exempt: that is the
+            # plumbing turning already-counted xfail_* markers into real ones (hydrata's root
+            # conftest). An applied SKIP in conftest counts: run_anuga's requires_anuga hook.
+            elif name in {"applymarker", "add_marker"} and not is_mark and node.args:
+                handle_runtime_marks(node.args[0], node.lineno)
+
+
+def collect_repo_aliases(repo):
+    """Marker aliases defined in ANY .py file of the repo (helpers are not test files), by name."""
+    out = {}
+    for full in _walk_py(repo):
+        try:
+            with warnings.catch_warnings():  # helper scripts may carry old escape-sequence warnings
+                warnings.simplefilter("ignore")
+                tree = _parse(full)
+        except (SyntaxError, ValueError):
+            continue
+        out.update(collect_aliases(tree))
+    return out
 
 
 # ---- js scanning ------------------------------------------------------------
@@ -236,7 +366,7 @@ def scan_js(path, findings, parse_errors):
 
 
 # ---- driver -----------------------------------------------------------------
-def walk_repo(repo):
+def _pruned_walk(repo):
     for root, dirs, files in os.walk(repo):
         # Prune SKIP_DIRS, _archived*, and NESTED git repos (a subdir with its own
         # .git is a separate fleet clone — e.g. /opt/hydrata/run_anuga — whose
@@ -246,6 +376,18 @@ def walk_repo(repo):
             if d not in SKIP_DIRS and not d.startswith("_archived")
             and not os.path.exists(os.path.join(root, d, ".git"))
         ]
+        yield root, files
+
+
+def _walk_py(repo):
+    for root, files in _pruned_walk(repo):
+        for f in files:
+            if f.endswith(".py"):
+                yield os.path.join(root, f)
+
+
+def walk_repo(repo):
+    for root, files in _pruned_walk(repo):
         for f in files:
             full = os.path.join(root, f)
             rel = os.path.relpath(full, repo)
@@ -253,6 +395,17 @@ def walk_repo(repo):
                 yield full, "py"
             elif f.endswith((".js", ".jsx")) and TEST_JS_RE.search("/" + rel):
                 yield full, "js"
+
+
+def scan_repo(repo):
+    findings, parse_errors = [], []
+    global_aliases = collect_repo_aliases(repo)
+    for full, kind in walk_repo(repo):
+        if kind == "py":
+            scan_python(full, findings, parse_errors, global_aliases)
+        else:
+            scan_js(full, findings, parse_errors)
+    return findings, parse_errors
 
 
 def main(argv=None):
@@ -277,9 +430,7 @@ def main(argv=None):
         k, _, v = spec.partition("=")
         caps[k.strip()] = int(v)
 
-    findings, parse_errors = [], []
-    for full, kind in walk_repo(repo):
-        (scan_python if kind == "py" else scan_js)(full, findings, parse_errors)
+    findings, parse_errors = scan_repo(repo)
 
     by_class = {}
     for f in findings:
@@ -348,7 +499,7 @@ def main(argv=None):
             for e in parse_errors:
                 print(f"      {e}")
         print("\n  " + "-" * 64)
-        print("  totals: " + ", ".join(f"{c}={len(v)}" for c, v in sorted(by_class.items())) or "  totals: 0")
+        print(f"  totals: " + ", ".join(f"{c}={len(v)}" for c, v in sorted(by_class.items())) or "  totals: 0")
         if violations:
             print(f"  GOVERNANCE VIOLATIONS: {len(violations)} marker(s) missing required metadata")
         for cls, n, cap in over_cap:

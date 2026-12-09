@@ -35,4 +35,7 @@
 conftest.py                          @davekennewell
 
 # Self-guard — must stay the human, always, or the guard removes itself.
+# The marker-lint cap lives in the Makefile's `marker-lint` target; unowned, any agent
+# could raise it with no review (deploy#789).
+/Makefile                            @davekennewell
 /.github/CODEOWNERS                  @davekennewell
