@@ -17,7 +17,11 @@ lint:
 
 # Fleet marker/quarantine taxonomy lint: static scan, no deps. Cap = the current conditional-skip baseline.
 marker-lint:
-	$(PY) .github/scripts/marker_lint.py --repo . --check --cap conditional-skip=29
+# Cap 78 = an honest RECOUNT, not a loosening (deploy#789, 10-12-26): the lint now counts
+# skips behind an alias (needs_curl, needs_monolith, requires_zarr, _requires_anuga, ...)
+# and the requires_anuga / requires_geo skips applied by tests/conftest.py. All predate
+# the 29 pin. Ratchet DOWN from here; never raise it to fit a new skip.
+	$(PY) .github/scripts/marker_lint.py --repo . --check --cap conditional-skip=78
 
 test:
 	RUN_ANUGA_EXPECT_RASTERIO=1 pytest tests/ -m "not requires_anuga and not requires_geo and not mpi"
