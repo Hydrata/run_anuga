@@ -141,7 +141,7 @@ jobs:
           # the constraint in the PR that bumps the pin past the fork-side fix
           # (TASK-2863 AC4).
           pip install "cython<3.3" meson-python meson ninja pybind11 setuptools wheel
-          pip install --force-reinstall --no-deps --no-build-isolation "anuga @ git+https://github.com/Hydrata/anuga_core.git@3712ea6f8e37cbaa501b774b84c70a410f7c8c90"
+          pip install --force-reinstall --no-deps --no-build-isolation "anuga @ git+https://github.com/Hydrata/anuga_core.git@7740afa207c461821790a66b34454d4e2e15ec25"
           python -c "import anuga; from osgeo import gdal, ogr; print('anuga', anuga.__version__, '| gdal/ogr import OK')"
 
       - name: Merewether ARR benchmark + ANUGA integration tests
