@@ -53,7 +53,9 @@
 # ---- the ONE engine pin, shared by BOTH targets ---------------------------
 # There is deliberately NO second pin anywhere in this file; both targets
 # move together.
-# Pin 3712ea6f = Hydrata/anuga_core fork main, merge of PR #15: upstream
+# Pin 7740afa2 = Hydrata/anuga_core fork main, merge of PR #16: 3712ea6f plus
+# the inlet round-off fix (TASK-5098: a -1e-15 m3 inlet volume no longer
+# asserts on GPU runs with an inflow and culverts). Prev: 3712ea6f, merge of PR #15: upstream
 # anuga-community/anuga_core release 4.1.0 with the Hydrata deltas kept
 # (TASK-4320, epic 3754). 4.1.0 changes Inlet_operator line regions
 # (upstream #231). Prev: 1a496176 (fork PR #13, TASK-3772 true peaks).
@@ -62,7 +64,7 @@
 # (TASK-2673 engine unification: cpu joins gpu on fork main; towradgi
 # parity gate on the cpu build is the acceptance evidence). Prev: 8abd3aef
 # (fork main @ upstream anuga-community/main 2d3696ea, epic 2147 W1.1).
-ARG ANUGA_CORE_SHA=3712ea6f8e37cbaa501b774b84c70a410f7c8c90
+ARG ANUGA_CORE_SHA=7740afa207c461821790a66b34454d4e2e15ec25
 
 # ---- BARE-TAG RULE: a `v`-prefixed anuga_core tag is a SILENT no-op --------
 # (TASK-2700. Recorded here and in deploy's install-anuga.yml pin comment —
