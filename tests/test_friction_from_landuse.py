@@ -9,7 +9,6 @@ import numpy as np
 import pytest
 import rasterio
 from rasterio.transform import Affine
-
 from run_anuga import defaults
 from run_anuga.run_utils import make_frictions
 
@@ -48,8 +47,9 @@ def test_buildings_and_drawn_polygons_stay_ahead_of_the_land_use_raster(tmp_path
     assert len(frictions) == 3                                                          # a Raised building adds no friction patch
 
 
+@pytest.mark.requires_anuga
 def test_the_composite_friction_takes_the_building_then_the_drawn_polygon_then_the_land_use_n(tmp_path):
-    anuga = pytest.importorskip('anuga')
+    import anuga
     from anuga.utilities import quantity_setting_functions as qs
     raster = _landuse_raster(tmp_path / 'landuse_friction.tif')
     frictions = make_frictions({
