@@ -133,3 +133,42 @@ class TestModelDump:
         assert cfg2.id == cfg.id
         assert cfg2.name == cfg.name
         assert cfg2.run_label == cfg.run_label
+
+
+class TestHydrataWireContract:
+    """TASK-5114: keys and constants hydrata (apps/gn_anuga/serializers.py, models/scenario.py) mirrors.
+
+    hydrata's tests/test_scenario_package_contract.py compares its emitted keys with these fields; these tests pin
+    the run_anuga side so a rename here fails in run_anuga's own CI, before hydrata's pin moves.
+    """
+
+    HYDRATA_EMITTED_OPTIONAL = ("friction_raster", "elevation_sampling", "flow_algorithm", "schema_version")
+
+    def test_hydrata_emitted_keys_are_declared_fields(self):
+        for key in self.HYDRATA_EMITTED_OPTIONAL:
+            assert key in ScenarioConfig.model_fields, key
+            assert ScenarioConfig.model_fields[key].default is None, key  # old packages omit them
+
+    def test_declared_values_round_trip_without_extras(self):
+        cfg = ScenarioConfig(**_minimal(friction_raster="n.tif", elevation_sampling="centroid",
+                                        flow_algorithm="DE1", schema_version=1))
+        assert (cfg.friction_raster, cfg.elevation_sampling, cfg.flow_algorithm, cfg.schema_version) == (
+            "n.tif", "centroid", "DE1", 1)
+        assert not cfg.model_extra
+
+    def test_scenario_keys_read_elsewhere_match_the_field_names(self):
+        from run_anuga.elevation_sampling import ELEVATION_SAMPLING_KEY
+        from run_anuga.flow_algorithm import FLOW_ALGORITHM_KEY
+        assert ELEVATION_SAMPLING_KEY == "elevation_sampling" and FLOW_ALGORITHM_KEY == "flow_algorithm"
+        assert {ELEVATION_SAMPLING_KEY, FLOW_ALGORITHM_KEY} <= set(ScenarioConfig.model_fields)
+
+    def test_mirrored_constants_hydrata_defines(self):
+        """hydrata's FlowAlgorithm / ElevationSampling TextChoices and the capability names it stamps into requires."""
+        from run_anuga.config import SUPPORTED_CAPABILITIES
+        from run_anuga.elevation_sampling import ELEVATION_SAMPLING_METHODS, FOOTPRINT
+        from run_anuga.flow_algorithm import DEFAULT_FLOW_ALGORITHM, FLOW_ALGORITHMS
+        assert set(ELEVATION_SAMPLING_METHODS) == {"footprint", "centroid"} and FOOTPRINT == "footprint"
+        assert DEFAULT_FLOW_ALGORITHM == "DE0"
+        assert {"DE0", "DE1", "DE_ader2"} <= set(FLOW_ALGORITHMS)
+        assert SUPPORTED_CAPABILITIES == {"culvert", "flow_algorithm", "elevation_sampling"}
+        assert ScenarioConfig.model_fields["format_version"].default == "1.0"
