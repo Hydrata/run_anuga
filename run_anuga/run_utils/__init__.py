@@ -220,6 +220,7 @@ def post_process_sww(
 
     # TASK-1143: guard against a future anuga_core default flip away from NaN.
     # Re-open the *_max.tif outputs and assert band 1 nodata is NaN.
+    import math
     _rasterio = import_optional("rasterio")
     for _quantity in output_quantities:
         _max_tif = os.path.join(
