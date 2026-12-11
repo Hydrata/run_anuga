@@ -26,7 +26,8 @@ from unittest.mock import MagicMock
 
 import pandas as pd
 import pytest
-from run_anuga.run_utils import apply_inflows_to_domain, describe_empty_merge
+from run_anuga.run_utils import apply_inflows_to_domain
+from run_anuga.run_utils.forcing import describe_empty_merge
 
 BOUNDARY_POLYGON = [(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)]
 START = datetime(2024, 1, 1, tzinfo=timezone.utc)
