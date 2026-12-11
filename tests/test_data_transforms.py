@@ -4,10 +4,15 @@ import argparse
 
 import pytest
 from run_anuga import defaults
-from run_anuga.run_utils import RunContext, make_frictions, make_interior_holes_and_tags, make_interior_regions
+from run_anuga.run_utils import (
+    RunContext,
+    make_frictions,
+    make_interior_holes_and_tags,
+    make_interior_regions,
+)
 from run_anuga.run_utils.legacy import make_new_inflow
-from run_anuga.run_utils.package_io import is_dir_check
 from run_anuga.run_utils.outline import lookup_boundary_tag
+from run_anuga.run_utils.package_io import is_dir_check
 
 
 class TestRunContext:
