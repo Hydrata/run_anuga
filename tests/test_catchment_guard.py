@@ -162,3 +162,30 @@ def test_single_constant_rainfall_plus_catchment_happy_path(mocks, start):
     assert any(f < 0 for f in factors), factors
     # The rainfall inflow callable is returned for test introspection.
     assert 'rain.1' in result
+
+
+def test_timeseries_rainfall_plus_catchment_raises_not_implemented(mocks, start):
+    """TASK-5163: a catchment uses ONE uniform rate, undefined for a
+    time-varying rainfall, so a list-valued first rainfall must raise a clear
+    NotImplementedError (run_utils ~1767) and register no catchment operator."""
+    rows = [
+        {'timestamp': '2020-01-01T00:00:00', 'value': 10.0},
+        {'timestamp': '2020-01-01T00:00:05', 'value': 20.0},
+    ]
+    input_data = _input_data(
+        rainfall_features=[_rainfall_feature(fid='rain.1', data=rows)],
+        catchment_features=[_catchment_feature()],
+    )
+
+    with pytest.raises(NotImplementedError, match='timeseries rainfall'):
+        apply_inflows_to_domain(
+            input_data,
+            mocks['domain'],
+            start,
+            duration=10,
+            Polygonal_rate_operator=mocks['Polygonal_rate_operator'],
+            Inlet_operator=mocks['Inlet_operator'],
+        )
+
+    # Only the rainfall's own operator exists; no negative-factor catchment one.
+    assert mocks['Polygonal_rate_operator'].call_count == 1

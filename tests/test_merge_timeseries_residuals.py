@@ -208,6 +208,33 @@ def test_naive_z_and_utc_offset_stamps_are_utc(mocks):
     assert results[0][0] == 1.0 and results[0][20] == 2.0 and results[0][60] == 3.0
 
 
+def test_naive_model_start_with_naive_stamps_is_read_as_utc(mocks):
+    """TASK-5163: a tz-NAIVE model ``start`` (so the per-second index is naive)
+    and naive series stamps are both read as UTC (run_utils ~1643/1645). A
+    wrong zone (e.g. Australia/Sydney) shifts the index 10-11 h off the stamps,
+    nothing overlaps, and every second reads zero."""
+    naive_start = datetime(2024, 1, 1)
+    pairs = [(0, 1.0), (20, 2.0), (40, 3.0)]
+    for feature, kind in (
+        (_inflow_feature('inflow.naive', _rows(pairs, suffix='')), 'inflow'),
+        (_rainfall_feature('rain.naive', _rows(pairs, suffix='')), 'rain'),
+    ):
+        fid = feature['id']
+        fns = apply_inflows_to_domain(
+            input_data={
+                'rainfall': {'features': [feature] if kind == 'rain' else []},
+                'inflow': {'features': [feature] if kind == 'inflow' else []},
+                'catchment': {'features': []},
+                'boundary_polygon': BOUNDARY_POLYGON,
+            },
+            domain=mocks['domain'], start=naive_start, duration=60,
+            Polygonal_rate_operator=mocks['Polygonal_rate_operator'],
+            Inlet_operator=mocks['Inlet_operator'],
+        )
+        fn = fns[fid]
+        assert [fn(0), fn(19), fn(20), fn(39), fn(40)] == [1.0, 1.0, 2.0, 2.0, 3.0], fid
+
+
 # --- (e) rows whose offsets differ (TASK-4831, epic 4814 W1.3) --------------
 
 def test_rows_with_different_offsets_keep_their_instants(mocks):
