@@ -429,7 +429,7 @@ class TestCalculateHydrologyCatchmentContainment:
         }
 
     def _call(self, catchment_feature):
-        from run_anuga import run_utils
+        from run_anuga.run_utils import legacy as run_utils
         input_data = self._input_data(catchment_feature)
         with patch.object(run_utils, 'setup_input_data', return_value=input_data):
             run_utils.calculate_hydrology('/tmp/nonexistent_pkg')
@@ -473,7 +473,7 @@ class TestCalculateHydrologyAreaM2:
 
     def _call(self, catchment_feature):
         # add_inflow_to_file would try to open a real file; patch it out.
-        from run_anuga import run_utils
+        from run_anuga.run_utils import legacy as run_utils
         input_data = self._input_data(catchment_feature)
         with patch.object(run_utils, 'setup_input_data', return_value=input_data), \
              patch.object(run_utils, 'add_inflow_to_file'):

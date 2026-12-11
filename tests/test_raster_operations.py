@@ -19,7 +19,7 @@ import pytest
 @pytest.mark.requires_geo
 class TestMakeShpFromPolygon:
     def test_creates_shapefile(self, tmp_path):
-        from run_anuga.run_utils import make_shp_from_polygon
+        from run_anuga.run_utils.legacy import make_shp_from_polygon
 
         gpd = pytest.importorskip("geopandas")
 

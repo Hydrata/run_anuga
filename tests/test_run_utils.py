@@ -5,7 +5,8 @@ import logging
 import os
 
 import pytest
-from run_anuga.run_utils import assert_raster_has_no_nodata_inside_boundary, check_coordinates_are_in_polygon, make_frictions, make_interior_holes_and_tags, make_interior_regions, make_raised_elevation_pairs
+from run_anuga.run_utils import assert_raster_has_no_nodata_inside_boundary, make_frictions, make_interior_holes_and_tags, make_interior_regions, make_raised_elevation_pairs
+from run_anuga.run_utils.legacy import check_coordinates_are_in_polygon
 from run_anuga.run_utils.outline import _extract_polygon_outer_ring, _flatten_line_coordinates
 
 _HAS_RASTERIO = importlib.util.find_spec("rasterio") is not None
