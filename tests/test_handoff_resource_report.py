@@ -32,7 +32,6 @@ from unittest import mock
 # inside it, so a later test would patch a stale run_anuga._http while the code re-imports a fresh one.
 # test_http_helper used to do this import at collection; TASK-5135 deleted that file.
 import run_anuga._http  # noqa: F401,E402
-
 from run_anuga._handoff import (
     RESOURCE_REPORT_TOOL,
     _make_resource_sampler,
