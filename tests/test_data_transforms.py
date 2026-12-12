@@ -1,17 +1,11 @@
 """Tests for pure-logic data transformation functions from run_utils.py."""
 
-import argparse
-
-import pytest
 from run_anuga import defaults
 from run_anuga.run_utils import (
     RunContext,
-    is_dir_check,
-    lookup_boundary_tag,
     make_frictions,
     make_interior_holes_and_tags,
     make_interior_regions,
-    make_new_inflow,
 )
 
 
@@ -26,61 +20,6 @@ class TestRunContext:
         ctx = RunContext("/pkg", "user@example.com", "secret")
         assert ctx.username == "user@example.com"
         assert ctx.password == "secret"
-
-
-class TestIsDirCheck:
-    def test_valid_directory(self, tmp_path):
-        assert is_dir_check(str(tmp_path)) == str(tmp_path)
-
-    def test_file_raises(self, tmp_path):
-        f = tmp_path / "file.txt"
-        f.write_text("x")
-        with pytest.raises(argparse.ArgumentTypeError):
-            is_dir_check(str(f))
-
-    def test_nonexistent_raises(self):
-        with pytest.raises(argparse.ArgumentTypeError):
-            is_dir_check("/nonexistent/path/xyz")
-
-
-class TestMakeNewInflow:
-    def test_structure(self):
-        result = make_new_inflow("test_1", [[0, 0], [1, 1]], 0.5)
-        assert result["type"] == "Feature"
-        assert result["geometry"]["type"] == "LineString"
-        assert result["geometry"]["coordinates"] == [[0, 0], [1, 1]]
-
-    def test_flow_in_properties(self):
-        result = make_new_inflow("test_1", [[0, 0], [1, 1]], 0.5)
-        assert result["properties"]["data"] == "0.5"
-        assert result["properties"]["type"] == "Surface"
-
-    def test_id_format(self):
-        result = make_new_inflow("inflow_42", [[0, 0], [1, 1]], 1.0)
-        assert result["id"] == "inf_16_inflow_01.inflow_42"
-
-    def test_zero_flow(self):
-        result = make_new_inflow("zero", [[0, 0], [1, 1]], 0)
-        assert result["properties"]["data"] == "0"
-
-
-class TestLookupBoundaryTag:
-    def test_found(self):
-        tags = {"ocean": [0, 1, 2], "river": [3, 4]}
-        assert lookup_boundary_tag(1, tags) == "ocean"
-        assert lookup_boundary_tag(4, tags) == "river"
-
-    def test_not_found(self):
-        tags = {"ocean": [0, 1]}
-        assert lookup_boundary_tag(99, tags) is None
-
-    def test_first_match(self):
-        tags = {"ocean": [0, 1, 2], "river": [3, 4, 5]}
-        assert lookup_boundary_tag(0, tags) == "ocean"
-        assert lookup_boundary_tag(5, tags) == "river"
-
-    def test_empty_tags(self):
-        assert lookup_boundary_tag(0, {}) is None
 
 
 class TestMakeInteriorRegions:

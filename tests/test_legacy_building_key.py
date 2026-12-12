@@ -13,11 +13,11 @@ import logging
 import pytest
 from run_anuga.config import ScenarioConfig
 from run_anuga.run_utils import (
-    LEGACY_INPUT_KEYS,
     _load_package_data,
     make_frictions,
     make_raised_elevation_pairs,
 )
+from run_anuga.run_utils.package_io import LEGACY_INPUT_KEYS
 
 BUILDINGS = {
     "type": "FeatureCollection",

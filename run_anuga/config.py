@@ -68,6 +68,9 @@ class ScenarioConfig(BaseModel):
     control_server: Optional[str] = None
     elevation: Optional[str] = None
     friction: Optional[str] = None
+    # TASK-5114: keys hydrata's package serializer writes that run_anuga reads elsewhere (or only carries) but
+    # had no declared field. extra="allow" hid the gap; hydrata's contract test now compares key sets.
+    friction_raster: Optional[str] = None
     inflow: Optional[str] = None
     rainfall: Optional[str] = None
     building: Optional[str] = None
@@ -92,6 +95,12 @@ class ScenarioConfig(BaseModel):
     requires: Optional[list[str]] = None
     # Default near-spacing (m) for breakline grading when no per-line value set.
     default_near_spacing: Optional[float] = 2.0
+    # TASK-5114: 'footprint' | 'centroid' (run_anuga.elevation_sampling validates the value where it is read).
+    elevation_sampling: Optional[str] = None
+    # TASK-5114: 'DE0' | 'DE1' | ... (run_anuga.flow_algorithm validates the value where it is read).
+    flow_algorithm: Optional[str] = None
+    # TASK-1846 (hydrata): the cross-tool schema marker; format_version stays the pinned "1.0".
+    schema_version: Optional[int] = None
 
     model_config = {"extra": "allow"}
 

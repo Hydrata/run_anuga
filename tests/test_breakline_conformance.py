@@ -27,11 +27,8 @@ import pytest
 anuga = pytest.importorskip("anuga", reason="anuga not installed")
 pytest.importorskip("meshpy.triangle", reason="meshpy not installed")
 
-from run_anuga.run_utils import (  # noqa: E402
-    compute_mesh_qa,
-    create_anuga_mesh,
-    make_breaklines,
-)
+from run_anuga.run_utils import compute_mesh_qa, create_anuga_mesh  # noqa: E402
+from run_anuga.run_utils.mesh import make_breaklines  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Shared domain geometry — 200m x 200m square in EPSG:28355 (GDA94 / MGA zone 55)

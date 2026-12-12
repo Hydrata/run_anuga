@@ -37,7 +37,7 @@ class TestReprocessFromArchivedSww:
 
     def test_reprocess_is_importable(self):
         """reprocess_from_archived_sww must be importable without heavy deps."""
-        from run_anuga.run_utils import reprocess_from_archived_sww
+        from run_anuga.run_utils.postprocess import reprocess_from_archived_sww
         assert callable(reprocess_from_archived_sww)
 
     def test_reprocess_mocked_s3_and_make_geotif(self, tmp_path: Path):
@@ -47,7 +47,7 @@ class TestReprocessFromArchivedSww:
         validates the plumbing (S3 fetch -> local .sww -> Make_Geotif -> raster
         path returned) without requiring anuga or boto3.
         """
-        from run_anuga import run_utils
+        from run_anuga.run_utils import postprocess as run_utils
 
         # The .sww key in the cold archive.
         bucket = "test-result-bucket"
@@ -117,7 +117,7 @@ class TestReprocessFromArchivedSww:
 
     def test_reprocess_passes_cell_size_to_make_geotif(self, tmp_path: Path):
         """cell_size kwarg must reach Make_Geotif as CellSize."""
-        from run_anuga import run_utils
+        from run_anuga.run_utils import postprocess as run_utils
 
         def _fake_download(bucket, key, local_path):
             Path(local_path).write_bytes(b"sww")
@@ -149,7 +149,7 @@ class TestReprocessFromArchivedSww:
 
     def test_reprocess_raises_when_raster_not_produced(self, tmp_path: Path):
         """If Make_Geotif produces no raster, FileNotFoundError is raised."""
-        from run_anuga import run_utils
+        from run_anuga.run_utils import postprocess as run_utils
 
         def _fake_download(bucket, key, local_path):
             Path(local_path).write_bytes(b"sww")
@@ -178,7 +178,7 @@ class TestReprocessFromArchivedSww:
 
     def test_reprocess_default_quantity_is_depth(self, tmp_path: Path):
         """Default quantity must be 'depth' (cheapest, most useful single frame)."""
-        from run_anuga import run_utils
+        from run_anuga.run_utils import postprocess as run_utils
 
         def _fake_download(bucket, key, local_path):
             Path(local_path).write_bytes(b"sww")
@@ -213,5 +213,5 @@ class TestReprocessFromArchivedSww:
     )
     def test_real_deps_available_marker(self):
         """Marker: when boto3 + anuga are both present, the function is importable."""
-        from run_anuga.run_utils import reprocess_from_archived_sww
+        from run_anuga.run_utils.postprocess import reprocess_from_archived_sww
         assert callable(reprocess_from_archived_sww)

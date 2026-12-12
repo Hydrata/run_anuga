@@ -165,8 +165,8 @@ def test_mass_balance_rain_only():
 
 def test_mass_balance_aligned_constant_inflow_plus_rain():
     """(a) constant-inflow + rain (aligned) — exercises the REAL Surface
-    inflow (Inlet_operator) geometry-check code path (check_coordinates_are_
-    in_polygon, hardened by TASK-2187) alongside the rain path, in the SAME
+    inflow (Inlet_operator) geometry-check code path (the in-boundary
+    containment check, hardened by TASK-2187) alongside the rain path, in the SAME
     run. Total conserved volume = rain contribution + inflow contribution."""
     start = datetime(2024, 1, 1, tzinfo=timezone.utc)
     measured_volume = _run_and_get_water_volume(
