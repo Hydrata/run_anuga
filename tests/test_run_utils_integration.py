@@ -2,7 +2,7 @@
 
 import importlib.util
 from datetime import datetime, timezone
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -226,7 +226,7 @@ class TestMakeInteriorHolesEmptyAndNone:
 # --------------------------------------------------------------------------- #
 # apply_inflows_to_domain × Polygon/MultiPolygon (rainfall + catchment)        #
 # (audit table rows L885 + L924, needs shapely for                            #
-# check_coordinates_are_in_polygon, needs pandas for inflow_dataframe.)        #
+# the containment check, needs pandas for inflow_dataframe.)        #
 # --------------------------------------------------------------------------- #
 
 
@@ -288,7 +288,7 @@ class TestApplyInflowsCatchmentPolygonShape:
     ``data`` value is also present, so we supply one. The catchment ring is
     strictly inside the boundary polygon (shapely.Polygon.contains is strict,
     so boundary-touching rings get rejected), so the inner
-    ``check_coordinates_are_in_polygon`` test succeeds and a *second*
+    in-boundary containment test succeeds and a *second*
     ``Polygonal_rate_operator`` invocation fires with the catchment ring as
     ``polygon=``.
     """
@@ -339,7 +339,7 @@ class TestApplyInflowsInflowLineShape:
     A MultiLineString with more than one sub-line is the historically-untested
     real-multi path. The flattener concatenates sub-lines, so the resulting
     ``Inlet_operator`` should receive the concatenated coords. The line lives
-    inside the boundary polygon so the ``check_coordinates_are_in_polygon``
+    inside the boundary polygon so the in-boundary containment
     gate passes.
     """
 
@@ -398,97 +398,3 @@ class TestApplyInflowsInflowLineShape:
         inlet = self._call(feature)
         assert inlet.call_count == 1
         assert inlet.call_args.args[1] == LINE_COORDS_A + LINE_COORDS_B
-
-
-# --------------------------------------------------------------------------- #
-# calculate_hydrology × Polygon/MultiPolygon                                  #
-# (audit table rows L1252 + L1273).                                            #
-# --------------------------------------------------------------------------- #
-
-
-class TestCalculateHydrologyCatchmentContainment:
-    """Audit gap: ``calculate_hydrology`` catchment containment × {Polygon, MultiPolygon}.
-
-    Stubs ``setup_input_data`` so the test doesn't need a real package_dir.
-    Verifies the assigned ``node_id`` reflects the catchment's polygon
-    containment of the node, regardless of geometry shape.
-    """
-
-    def _input_data(self, catchment_feature):
-        # Node lives at the center of OUTER_RING (5, 5), inside the catchment.
-        return {
-            'nodes': {'features': [{
-                'id': 'node-A',
-                'type': 'Feature',
-                'geometry': {'type': 'Point', 'coordinates': [5.0, 5.0]},
-                'properties': {},
-            }]},
-            'catchment': {'features': [catchment_feature]},
-            'rainfall': {'features': []},
-            'inflow_filename': '/tmp/inflow.geojson',
-        }
-
-    def _call(self, catchment_feature):
-        from run_anuga.run_utils import legacy as run_utils
-        input_data = self._input_data(catchment_feature)
-        with patch.object(run_utils, 'setup_input_data', return_value=input_data):
-            run_utils.calculate_hydrology('/tmp/nonexistent_pkg')
-        return input_data
-
-    def test_polygon_catchment_assigns_contained_node_id(self):
-        catchment = _polygon_feature(fid='c.1', properties={})
-        result = self._call(catchment)
-        assert result['catchment']['features'][0].get('node_id') == 'node-A'
-
-    def test_multipolygon_catchment_assigns_contained_node_id(self):
-        catchment = _multipolygon_feature(fid='c.1', properties={})
-        result = self._call(catchment)
-        assert result['catchment']['features'][0].get('node_id') == 'node-A'
-
-
-class TestCalculateHydrologyAreaM2:
-    """Audit gap: ``calculate_hydrology`` area_m2 × {Polygon, MultiPolygon}.
-
-    The OUTER_RING is a 10x10 square = 100 m². The catchment area is
-    multiplied by the rainfall steady-state intensity to yield
-    ``surface_flow_m3_s``. We verify the surface flow value matches
-    ``intensity_m_s * 100`` for both shapes.
-    """
-
-    def _input_data(self, catchment_feature, rainfall_mm_hr=3.6):
-        # Place node at center so the catchment-->node assignment works.
-        return {
-            'nodes': {'features': [{
-                'id': 'node-A',
-                'type': 'Feature',
-                'geometry': {'type': 'Point', 'coordinates': [5.0, 5.0]},
-                'properties': {},
-            }]},
-            'catchment': {'features': [catchment_feature]},
-            'rainfall': {'features': [_polygon_feature(
-                fid='r.1', properties={'data': rainfall_mm_hr},
-            )]},
-            'inflow_filename': '/tmp/inflow.geojson',
-        }
-
-    def _call(self, catchment_feature):
-        # add_inflow_to_file would try to open a real file; patch it out.
-        from run_anuga.run_utils import legacy as run_utils
-        input_data = self._input_data(catchment_feature)
-        with patch.object(run_utils, 'setup_input_data', return_value=input_data), \
-             patch.object(run_utils, 'add_inflow_to_file'):
-            run_utils.calculate_hydrology('/tmp/nonexistent_pkg')
-        return input_data
-
-    def test_polygon_catchment_area_yields_expected_surface_flow(self):
-        catchment = _polygon_feature(fid='c.1', properties={})
-        result = self._call(catchment)
-        # 3.6 mm/hr -> 1e-6 m/s; area = 100 m² -> surface_flow_m3_s = 1e-4
-        assigned = result['catchment']['features'][0].get('surface_flow_m3_s')
-        assert assigned == pytest.approx(100.0 * (3.6 * 0.001 / 3600))
-
-    def test_multipolygon_catchment_area_yields_expected_surface_flow(self):
-        catchment = _multipolygon_feature(fid='c.1', properties={})
-        result = self._call(catchment)
-        assigned = result['catchment']['features'][0].get('surface_flow_m3_s')
-        assert assigned == pytest.approx(100.0 * (3.6 * 0.001 / 3600))

@@ -61,7 +61,7 @@ RUN_ANUGA_IMPORTED_NAMES = [
     'post_process_sww',
 ]
 
-SUBMODULES = ['package_io', 'mesh', 'outline', 'forcing', 'postprocess', 'viz', 'legacy']
+SUBMODULES = ['package_io', 'mesh', 'outline', 'forcing', 'postprocess', 'viz']
 
 
 @pytest.mark.parametrize(

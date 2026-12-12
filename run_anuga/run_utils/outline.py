@@ -8,21 +8,6 @@ logger = logging.getLogger(__name__)
 install_mname_filter(logger)
 
 
-def correction_for_polar_quadrants(base, height):
-    result = 0
-    result = 0 if base > 0 and height > 0 else result
-    result = math.pi if base < 0 and height > 0 else result
-    result = math.pi if base < 0 and height < 0 else result
-    result = 2 * math.pi if base > 0 and height < 0 else result
-    return result
-
-
-def lookup_boundary_tag(index, boundary_tags):
-    for key in boundary_tags.keys():
-        if index in boundary_tags[key]:
-            return key
-
-
 def _flatten_line_coordinates(geometry):
     """
     Return a flat list of [x, y] points from a LineString or MultiLineString

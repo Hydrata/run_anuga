@@ -205,22 +205,6 @@ def create_anuga_mesh(input_data):
     return mesh_filepath, anuga_mesh
 
 
-def get_sql_triangles_from_anuga_mesh(anuga_mesh):
-    vertices = anuga_mesh.tri_mesh.vertices
-    triangles = anuga_mesh.tri_mesh.triangles
-    output = "MULTIPOLYGON ("
-    for triangle in triangles:
-        # get coordinates:
-        one = str(vertices[triangle[0]])[2:-1]
-        two = str(vertices[triangle[1]])[2:-1]
-        three = str(vertices[triangle[2]])[2:-1]
-        four = str(vertices[triangle[0]])[2:-1]
-        triangle_string = f"(({one},{two},{three},{four})),"
-        output += str(triangle_string)
-    output = output[:-1] + ")"
-    return output
-
-
 #: TASK-3186 (epic 3200, Option A) — the units marker a MeshRegion feature must
 #: carry before its ``resolution`` is meshed. ``resolution`` is a target edge
 #: LENGTH in metres (the scenario.resolution convention, promised by the UI

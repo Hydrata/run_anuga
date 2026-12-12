@@ -1,4 +1,3 @@
-import argparse
 import json
 import logging
 import os
@@ -16,13 +15,6 @@ from run_anuga.run_utils.outline import create_boundary_polygon_from_boundaries
 
 logger = logging.getLogger(__name__)
 install_mname_filter(logger)
-
-
-def is_dir_check(path):
-    if os.path.isdir(path):
-        return path
-    else:
-        raise argparse.ArgumentTypeError(f"readable_dir:{path} is not a valid path")
 
 
 # TASK-3586: new input key -> the key a pre-rename package used for the same file.

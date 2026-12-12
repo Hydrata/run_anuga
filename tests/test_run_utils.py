@@ -12,7 +12,6 @@ from run_anuga.run_utils import (
     make_interior_regions,
     make_raised_elevation_pairs,  # TASK-1299
 )
-from run_anuga.run_utils.legacy import check_coordinates_are_in_polygon
 from run_anuga.run_utils.outline import (
     _extract_polygon_outer_ring,
     _flatten_line_coordinates,
@@ -297,66 +296,6 @@ class TestFlattenLineCoordinates:
             and 'empty/missing coordinates' in rec.message
             for rec in caplog.records
         )
-
-
-# Square polygon spanning (0,0) -> (10,10); used for in/out membership checks.
-CONTAINER_POLYGON = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]]
-
-
-class TestCheckCoordinatesAreInPolygon:
-    def test_flat_linestring_inside_polygon_returns_true(self):
-        coords = [[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]
-        assert check_coordinates_are_in_polygon(coords, CONTAINER_POLYGON) is True
-
-    def test_flat_linestring_outside_polygon_returns_false(self):
-        coords = [[100.0, 100.0], [101.0, 101.0]]
-        assert check_coordinates_are_in_polygon(coords, CONTAINER_POLYGON) is False
-
-    def test_flat_linestring_partially_outside_polygon_returns_false(self):
-        coords = [[1.0, 1.0], [100.0, 100.0]]
-        assert check_coordinates_are_in_polygon(coords, CONTAINER_POLYGON) is False
-
-    def test_single_point_as_xy_inside_polygon_returns_true(self):
-        assert check_coordinates_are_in_polygon([5.0, 5.0], CONTAINER_POLYGON) is True
-
-    def test_single_point_as_xy_outside_polygon_returns_false(self):
-        assert check_coordinates_are_in_polygon([50.0, 50.0], CONTAINER_POLYGON) is False
-
-    def test_empty_coordinates_list_returns_false(self):
-        assert check_coordinates_are_in_polygon([], CONTAINER_POLYGON) is False
-
-
-class TestApplyInflowsCoordinateHandling:
-    BOUNDARY_POLYGON = [
-        [382000.0, 6354000.0],
-        [383000.0, 6354000.0],
-        [383000.0, 6355000.0],
-        [382000.0, 6355000.0],
-    ]
-
-    def test_multilinestring_inflow_shape_does_not_raise(self):
-        inflow_geometry = {
-            'type': 'MultiLineString',
-            'coordinates': [[[382260.0, 6354275.0], [382270.0, 6354285.0]]],
-        }
-        flat = _flatten_line_coordinates(inflow_geometry)
-        assert check_coordinates_are_in_polygon(flat, self.BOUNDARY_POLYGON) is True
-
-    def test_linestring_equivalent_shape_returns_true(self):
-        inflow_geometry = {
-            'type': 'LineString',
-            'coordinates': [[382260.0, 6354275.0], [382270.0, 6354285.0]],
-        }
-        flat = _flatten_line_coordinates(inflow_geometry)
-        assert check_coordinates_are_in_polygon(flat, self.BOUNDARY_POLYGON) is True
-
-    def test_multilinestring_outside_polygon_returns_false(self):
-        inflow_geometry = {
-            'type': 'MultiLineString',
-            'coordinates': [[[500000.0, 7000000.0], [500010.0, 7000010.0]]],
-        }
-        flat = _flatten_line_coordinates(inflow_geometry)
-        assert check_coordinates_are_in_polygon(flat, self.BOUNDARY_POLYGON) is False
 
 
 # --- assert_raster_has_no_nodata_inside_boundary (TASK-1138) ----------------
