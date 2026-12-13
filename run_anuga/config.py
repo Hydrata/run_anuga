@@ -58,11 +58,14 @@ class ScenarioConfig(BaseModel):
 
     format_version: str = "1.0"
     id: int = 0
-    run_id: int = 0
+    # TASK-5216: hydrata sends null for run_id (no Run yet), boundary (no
+    # boundary layer) and duration (nullable on the model). boundary and
+    # duration stay REQUIRED keys (no default) but accept null.
+    run_id: Optional[int] = 0
     project: int = 0
     epsg: str
-    boundary: str
-    duration: int
+    boundary: Optional[str]
+    duration: Optional[int]
     name: Optional[str] = None
     description: Optional[str] = None
     control_server: Optional[str] = None

@@ -79,6 +79,15 @@ class TestScenarioConfigValidation:
         with pytest.raises(Exception):
             ScenarioConfig(epsg="EPSG:28355", boundary="b.geojson")
 
+    def test_hydrata_null_fields_validate(self):
+        """TASK-5216: hydrata's ScenarioPackageSerializer sends null for run_id
+        (no Run yet), boundary (no boundary layer) and duration (the model
+        field is nullable). Those must validate. Leaving a key out still fails."""
+        cfg = ScenarioConfig(**_minimal(run_id=None, boundary=None, duration=None))
+        assert cfg.run_id is None
+        assert cfg.boundary is None
+        assert cfg.duration is None
+
     def test_extra_fields_allowed(self):
         """Unknown fields should be preserved (forward compat)."""
         cfg = ScenarioConfig(**_minimal(custom_field="hello"))
