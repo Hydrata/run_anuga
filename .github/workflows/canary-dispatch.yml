@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   dispatch:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Check for CANARY_DISPATCH_TOKEN
         id: check
