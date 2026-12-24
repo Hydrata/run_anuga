@@ -14,11 +14,11 @@ permissions:
 
 jobs:
   test:
-    # TASK-4983: the runner is pinned to ubuntu-24.04 (prod's OS). The check
-    # name is spelled out because "test (ubuntu-latest, 3.x)" is a required
-    # status check in the fleet-ci-run_anuga-main ruleset; the matrix default
-    # name would rename it and block every merge. Rename both together later.
-    name: "test (ubuntu-latest, ${{ matrix.python-version }})"
+    # The runner is pinned to ubuntu-24.04 (prod's OS, TASK-4983). The job has
+    # no explicit name, so its checks report as "test (ubuntu-24.04, 3.x)",
+    # the names the fleet-ci-run_anuga-main ruleset requires (TASK-5292).
+    # Changing the os or python-version matrix renames a required check:
+    # update the ruleset first.
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
