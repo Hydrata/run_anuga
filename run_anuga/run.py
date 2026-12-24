@@ -22,6 +22,7 @@ from run_anuga.elevation_sampling import (
     seat_elevation_by_method,
 )
 from run_anuga.flow_algorithm import resolve_flow_algorithm
+from run_anuga.model_time import model_datetime_iso
 from run_anuga.peaks import attach_peak_operator
 from run_anuga.rain_check import run_rain_check
 from run_anuga.run_utils import (
@@ -367,8 +368,9 @@ def run_sim(package_dir, username=None, password=None, batch_number=1, checkpoin
     duration = input_data['scenario_config'].get('duration')
     start = '1/1/1970'
     batch_number = int(batch_number)
-    if input_data['scenario_config'].get('model_start'):
-        start = input_data['scenario_config'].get('model_start')
+    model_start = input_data['scenario_config'].get('model_start')
+    if model_start:
+        start = model_start
     try:
         # TASK-4357: refuse an unknown scenario elevation_sampling before any mesh or DEM work.
         elevation_sampling = elevation_sampling_method(input_data['scenario_config'])
@@ -835,7 +837,7 @@ def run_sim(package_dir, username=None, password=None, batch_number=1, checkpoin
                 logger.info(
                     f'{percentage_done}% | {minutes}m {seconds}s | '
                     f'mem: {memory_percent}% | disk: {psutil.disk_usage("/").percent}% | '
-                    f'{domain.get_datetime().isoformat()} | '
+                    f'{model_datetime_iso(model_start, t)} | '
                     + monitor.format_log_suffix(diag)
                 )
                 start = time.time()
