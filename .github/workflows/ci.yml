@@ -28,7 +28,9 @@ jobs:
         # backslash, sub-ms timer granularity, POSIX-only signal.SIGALRM) — zero
         # signal about the runtime we ship. See greenify pass-3 (2026-07-15).
         os: [ubuntu-24.04]
-        python-version: ["3.10", "3.12"]
+        # TASK-5296: 3.14 ADDS the check "test (ubuntu-24.04, 3.14)"; the two
+        # ruleset-required names are unchanged.
+        python-version: ["3.10", "3.12", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -151,6 +153,47 @@ jobs:
 
       - name: Merewether ARR benchmark + ANUGA integration tests
         run: pytest tests/ -v -m requires_anuga --timeout=1800
+
+  # TASK-5296: the geo tests and the physics gate again on Python 3.14, as one NEW
+  # job so the required checks test-geo and the 3.12 Merewether gate keep their
+  # names and steps. Install steps mirror test-anuga-e2e (same fork SHA).
+  engine-py314:
+    name: Python 3.14 — geo + ANUGA e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install system GDAL + ANUGA fork build toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gdal-bin libgdal-dev build-essential gfortran libopenmpi-dev
+
+      - name: Install package with full deps + GDAL bindings
+        run: |
+          pip install --upgrade pip
+          pip install numpy "GDAL==$(gdal-config --version)"
+          pip install -e ".[full,dev]"
+          # No cp314 wheel for fiona: pip builds it against the system libgdal.
+          pip install fiona
+
+      # Keep the SHA equal to the one in test-anuga-e2e above.
+      - name: Install the Hydrata anuga_core fork (prod engine, not PyPI upstream)
+        run: |
+          pip install "cython<3.3" meson-python meson ninja pybind11 setuptools wheel
+          pip install --force-reinstall --no-deps --no-build-isolation "anuga @ git+https://github.com/Hydrata/anuga_core.git@7740afa207c461821790a66b34454d4e2e15ec25"
+          python -c "import anuga; from osgeo import gdal, ogr; print('anuga', anuga.__version__, '| gdal/ogr import OK')"
+
+      - name: Run geo component tests
+        run: pytest tests/ -v -rs -m "requires_geo and not requires_anuga"
+
+      - name: Merewether ARR benchmark + ANUGA integration tests
+        run: pytest tests/ -v -rs -m requires_anuga --timeout=1800
 
   lint:
     runs-on: ubuntu-24.04
